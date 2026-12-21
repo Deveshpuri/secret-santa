@@ -1,0 +1,86 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".write": "(!data.exists() && auth != null && newData.child('claims').child('host').val() === auth.uid && newData.child('members').child(auth.uid).child('pid').val() === 'host' && newData.child('status').val() === 'waiting' && !newData.child('assignments').exists()) || (auth != null && !newData.exists() && ((auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) || root.child('rooms').child($room).child('createdAt').val() + 604800000 <= now))",
+        ".validate": "$room.matches(/^[A-Z0-9]{6}$/) && newData.hasChildren(['name','createdAt','status','people','claims','members','recovery']) && newData.child('people').hasChild('host')",
+        "createdAt": {
+          ".read": "auth != null",
+          ".validate": "newData.val() === now"
+        },
+        "name": {
+          ".read": "auth != null && root.child('rooms').child($room).child('claims').child(root.child('rooms').child($room).child('members').child(auth.uid).child('pid').val()).val() === auth.uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "status": {
+          ".read": "auth != null && root.child('rooms').child($room).child('claims').child(root.child('rooms').child($room).child('members').child(auth.uid).child('pid').val()).val() === auth.uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now",
+          ".write": "(auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && data.val() === 'waiting' && newData.val() === 'completed' && newData.parent().child('assignments').exists()",
+          ".validate": "newData.val() === 'waiting' || newData.val() === 'completed'"
+        },
+        "people": {
+          ".read": "auth != null && root.child('rooms').child($room).child('claims').child(root.child('rooms').child($room).child('members').child(auth.uid).child('pid').val()).val() === auth.uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now",
+          "$pid": {
+            ".write": "(auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) && root.child('rooms').child($room).child('status').val() === 'waiting' && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && $pid !== 'host' && (!data.exists() || (!newData.exists() && !newData.parent().parent().child('claims').child($pid).exists()))",
+            ".validate": "$pid.matches(/^[A-Za-z0-9]{1,16}$/) && newData.hasChild('name')",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "codes": {
+          ".read": "(auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now",
+          "$code": {
+            ".read": "auth != null",
+            ".write": "(auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) && root.child('rooms').child($room).child('status').val() === 'waiting' && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && ((!data.exists() && newData.isString() && newData.parent().parent().child('people').child(newData.val()).exists()) || (!newData.exists() && !newData.parent().parent().child('people').child(data.val()).exists()))",
+            ".validate": "$code.matches(/^[A-Z0-9]{8}$/) && newData.isString()"
+          }
+        },
+        "claims": {
+          ".read": "auth != null && root.child('rooms').child($room).child('claims').child(root.child('rooms').child($room).child('members').child(auth.uid).child('pid').val()).val() === auth.uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now",
+          "$pid": {
+            ".write": "(auth != null && newData.val() === auth.uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && root.child('rooms').child($room).child('people').child($pid).exists() && newData.parent().parent().child('members').child(auth.uid).child('pid').val() === $pid && ((!data.exists() && newData.parent().parent().child('codes').child(newData.parent().parent().child('members').child(auth.uid).child('proof').val()).val() === $pid) || newData.parent().parent().child('recovery').child(newData.parent().parent().child('members').child(auth.uid).child('proof').val()).val() === $pid)) || ((auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) && root.child('rooms').child($room).child('status').val() === 'waiting' && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && $pid !== 'host' && !newData.exists() && !newData.parent().parent().child('people').child($pid).exists())",
+            ".validate": "$pid.matches(/^[A-Za-z0-9]{1,16}$/) && newData.isString()"
+          }
+        },
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && newData.exists() && newData.parent().parent().child('claims').child(newData.child('pid').val()).val() === auth.uid && (!data.exists() || data.child('pid').val() === newData.child('pid').val() || root.child('rooms').child($room).child('claims').child(data.child('pid').val()).val() !== auth.uid)",
+            ".validate": "newData.hasChildren(['pid','proof'])",
+            "pid": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,16}$/)"
+            },
+            "proof": {
+              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 16"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "recovery": {
+          "$rc": {
+            ".read": "auth != null",
+            ".write": "auth != null && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && !data.exists() && newData.exists() && newData.isString() && newData.parent().parent().child('claims').child(newData.val()).val() === auth.uid",
+            ".validate": "$rc.matches(/^[A-Z0-9]{16}$/) && newData.isString()"
+          }
+        },
+        "assignments": {
+          "$pid": {
+            ".read": "auth != null && root.child('rooms').child($room).child('claims').child($pid).val() === auth.uid && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now",
+            ".write": "(auth != null && root.child('rooms').child($room).child('claims').child('host').val() === auth.uid) && root.child('rooms').child($room).child('createdAt').val() + 604800000 > now && !data.exists() && root.child('rooms').child($room).child('status').val() === 'waiting' && newData.parent().parent().child('status').val() === 'completed' && newData.isString() && newData.val() !== $pid && root.child('rooms').child($room).child('people').child(newData.val()).exists() && root.child('rooms').child($room).child('people').child($pid).exists()",
+            ".validate": "newData.isString()"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

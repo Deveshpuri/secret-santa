@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#b3262d">
+  <title>Secret Santa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎁%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="snow" aria-hidden="true"></div>
+  <header class="top">
+    <button type="button" class="brand" id="brand"><span aria-hidden="true">🎁</span> Secret Santa</button>
+  </header>
+
+  <main id="main">
+    <p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
+
+    <section id="view-setup" class="card" hidden>
+      <h1>Setup needed</h1>
+      <p id="setup-text">This app is not connected to Firebase yet. Open <code>firebase-config.js</code>, paste your Firebase web app config and reload. The README has the steps.</p>
+    </section>
+
+    <section id="view-home" hidden>
+      <div class="card hero">
+        <div class="gift-big" aria-hidden="true">🎁</div>
+        <h1>Secret Santa</h1>
+        <p>The host adds everyone. Each person opens their own link, then reveals who they are gifting to.</p>
+        <div class="stack">
+          <button type="button" class="btn red" id="go-create">Create Room</button>
+          <button type="button" class="btn green" id="go-join">Join Room</button>
+        </div>
+      </div>
+      <div class="card" id="saved-card" hidden>
+        <h2>Your rooms on this device</h2>
+        <ul class="list" id="saved-rooms"></ul>
+      </div>
+    </section>
+
+    <section id="view-create" class="card" hidden>
+      <h1>Create a room</h1>
+      <form id="form-create" autocomplete="off">
+        <label for="c-host">Your name</label>
+        <input id="c-host" maxlength="40" required>
+        <label for="c-room">Room name</label>
+        <input id="c-room" maxlength="60" required placeholder="Office party 2026">
+        <label for="c-names">Everyone else (one name per line)</label>
+        <textarea id="c-names" rows="7" placeholder="Anna&#10;Ben&#10;Chloe"></textarea>
+        <p class="hint">You are added automatically, so do not list yourself. You can add or remove people before the draw.</p>
+        <div class="stack">
+          <button type="submit" class="btn red" id="create-submit">Create Room</button>
+          <button type="button" class="btn ghost" data-back>Back</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="view-join" hidden>
+      <div class="card">
+        <h1>Join a room</h1>
+        <p class="hint">Open the personal link the host sent you, or type the two codes below.</p>
+        <form id="form-join" autocomplete="off">
+          <label for="j-room">Room code</label>
+          <input id="j-room" maxlength="12" autocapitalize="characters" spellcheck="false" required>
+          <label for="j-code">Your personal code</label>
+          <input id="j-code" maxlength="12" autocapitalize="characters" spellcheck="false" required>
+          <div class="stack">
+            <button type="submit" class="btn green" id="join-submit">Join</button>
+            <button type="button" class="btn ghost" data-back>Back</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Lost access?</h2>
+        <p class="hint">Already joined before? Enter the room code and the recovery code you saved. Hosts: your recovery code gives you the host controls back.</p>
+        <form id="form-recover" autocomplete="off">
+          <label for="r-room">Room code</label>
+          <input id="r-room" maxlength="12" autocapitalize="characters" spellcheck="false" required>
+          <label for="r-code">Recovery code</label>
+          <input id="r-code" maxlength="20" autocapitalize="characters" spellcheck="false" required>
+          <div class="stack">
+            <button type="submit" class="btn ghost" id="recover-submit">Recover my access</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Room: cards are ordered with CSS (see .host in style.css) -->
+    <section id="view-room" class="room" hidden>
+      <div class="card head">
+        <p class="muted">Room</p>
+        <h1 id="room-title"></h1>
+        <p class="who">Hi <strong id="me-name"></strong></p>
+        <p class="meta"><span class="code" id="room-code"></span> <span class="badge" id="status-badge"></span></p>
+      </div>
+
+      <div class="card center" id="wait-card">
+        <div class="gift-big bounce" aria-hidden="true">🎁</div>
+        <h2>Waiting for the draw</h2>
+        <p class="hint">The host will start it soon. This page updates by itself, so you can close it and come back.</p>
+      </div>
+
+      <div class="card center" id="result-card" hidden>
+        <p class="hint" id="result-hint">The draw is done.</p>
+        <button type="button" class="btn red big" id="btn-reveal">Reveal My Secret Santa</button>
+        <div id="gift-box" class="gift-big" hidden aria-hidden="true">🎁</div>
+        <div id="result" hidden>
+          <p class="muted">You are gifting to</p>
+          <p class="result-name" id="result-name" aria-live="polite"></p>
+          <button type="button" class="btn ghost" id="btn-hide">Hide Result</button>
+        </div>
+      </div>
+
+      <div class="card" id="people-card">
+        <h2>People <span class="badge" id="count"></span></h2>
+        <p class="hint" id="host-counts" hidden></p>
+        <ul class="list" id="people"></ul>
+      </div>
+
+      <div class="card" id="host-panel" hidden>
+        <h2>Invite and manage</h2>
+        <p class="hint">The invite link only holds the room code. Each person still needs their own personal link or code from the list.</p>
+        <div class="stack row2">
+          <button type="button" class="btn green" id="share-invite">Share Invite</button>
+          <button type="button" class="btn ghost" id="copy-invite">Copy Invite Link</button>
+        </div>
+        <form id="form-add" autocomplete="off">
+          <label for="a-name">Add a person</label>
+          <div class="inline">
+            <input id="a-name" maxlength="40" required>
+            <button type="submit" class="btn green" id="add-submit">Add</button>
+          </div>
+        </form>
+        <p class="hint">You never see anyone's assignment, only your own.</p>
+        <div class="stack">
+          <button type="button" class="btn danger" id="btn-delete">Delete Room</button>
+        </div>
+      </div>
+
+      <details class="card" id="recovery">
+        <summary>Your recovery code</summary>
+        <p id="recovery-help">Save this to open your result on another phone or browser.</p>
+        <p><span class="code" id="recovery-code"></span></p>
+        <button type="button" class="btn small ghost" id="copy-recovery">Copy</button>
+      </details>
+    </section>
+  </main>
+
+  <div class="draw-bar" id="draw-bar" hidden>
+    <span id="draw-info"></span>
+    <button type="button" class="btn red" id="btn-draw">Start Random Draw</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

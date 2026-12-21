@@ -1,0 +1,15 @@
+---
+description: Main defaults - read the engineering map first, low-token, update map on major changes
+alwaysApply: true
+---
+
+# Main project rules
+
+1. Read `docs/ENGINEERING_CONTEXT_MAP.md` before substantial work.
+2. Use targeted reads only.
+3. Keep replies concise.
+4. Update the engineering map after material architecture changes.
+5. Preserve room isolation everywhere (one room must never read another room's data).
+6. Preserve the security patterns: rules in database.rules.json are the only enforcement; assignments stay private.
+7. Avoid unnecessary rewrites.
+8. Prefer production-safe fixes.
