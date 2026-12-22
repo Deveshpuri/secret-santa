@@ -471,21 +471,21 @@ function renderRoom() {
     const top = el("div", "p-top");
     top.append(el("span", "name", p.isHost ? `${p.name} (host)` : p.name), el("span", `badge ${p.joined ? "done" : "pending"}`, p.joined ? "Joined" : "Not joined"));
     li.append(top);
-    if (entry.isHost && !p.isHost) li.append(...hostRow(p, codeOf[p.pid], done));
+    if (entry.isHost && !p.isHost) li.append(...hostRow(p, codeOf[p.pid]));
     list.append(li);
   }
 
   if (entry.isHost) {
-    $("host-counts").textContent = `${people.length} people in total, ${joined} joined.`;
-    $("form-add").hidden = done;
-    $("btn-draw").disabled = done || people.length < 2;
+    $("host-counts").textContent = `${people.length} people in total, ${joined} joined.${done ? " Re-shuffle makes a brand-new draw for the current list. Add or remove people first, then re-shuffle." : ""}`;
+    $("btn-draw").disabled = people.length < 2;
+    $("btn-draw").textContent = done ? "Re-shuffle" : "Start Random Draw";
     $("draw-info").textContent = `${joined} of ${people.length} joined`;
-    $("draw-bar").hidden = done;
-    document.body.classList.toggle("has-bar", !done);
+    $("draw-bar").hidden = false;
+    document.body.classList.add("has-bar");
   }
 }
 
-function hostRow(person, code, done) {
+function hostRow(person, code) {
   const out = [];
   const room = cur.entry.room;
   const usable = code && !person.joined; // a personal code works once
@@ -498,14 +498,12 @@ function hostRow(person, code, done) {
       button("Copy Link", "ghost small", () => copyText(link)),
     );
   }
-  if (!done) {
-    const remove = button("Remove", "danger small", () => {
-      if (!confirm(`Remove ${person.name} from the room?`)) return;
-      busy(remove, () => removePerson(person.pid, code));
-    });
-    actions.append(remove);
-  }
-  if (actions.childElementCount) out.push(actions);
+  const remove = button("Remove", "danger small", () => {
+    if (!confirm(`Remove ${person.name} from the room?`)) return;
+    busy(remove, () => removePerson(person.pid, code));
+  });
+  actions.append(remove);
+  out.push(actions);
   return out;
 }
 function codeLine(code) {
@@ -517,7 +515,11 @@ function codeLine(code) {
 // ---------- host actions ----------
 function removePerson(pid, code) {
   const room = cur.entry.room;
-  const updates = { [`rooms/${room}/people/${pid}`]: null, [`rooms/${room}/claims/${pid}`]: null };
+  const updates = {
+    [`rooms/${room}/people/${pid}`]: null,
+    [`rooms/${room}/claims/${pid}`]: null,
+    [`rooms/${room}/assignments/${pid}`]: null,
+  };
   if (code) updates[`rooms/${room}/codes/${code}`] = null;
   return update(ref(db), updates);
 }
@@ -544,7 +546,7 @@ $("form-add").addEventListener("submit", (ev) => {
         if (!isDenied(e)) throw e;
       }
     }
-    throw new UserError("Could not add this person. The draw may have started, or the room changed.");
+    throw new UserError("Could not add this person. The room changed. Please try again.");
   });
 });
 
@@ -557,13 +559,17 @@ $("share-invite").addEventListener("click", () => {
 $("btn-draw").addEventListener("click", () => {
   const state = cur;
   const missing = Object.entries(state.data.people).filter(([pid]) => !state.data.claims[pid]).map(([, p]) => p.name);
-  let message = "Start the draw? The list will be locked and this cannot be undone.";
+  const again = state.data.status === "completed";
+  let message = "Start the draw? You can re-shuffle later if needed.";
   if (missing.length) message += `\n\nNot joined yet: ${missing.join(", ")}.\nThey will still get their result when they join.`;
+  if (again) message = "Re-shuffle? Everyone gets a NEW person. Anyone who already revealed will see a different name.";
   if (!confirm(message)) return;
   busy($("btn-draw"), async () => {
     const room = state.entry.room;
     const people = await val(room, "people"); // fresh list, not the cached one
-    let map = drawAssignments(Object.keys(people || {}));
+    const pids = Object.keys(people || {});
+    if (pids.length < 2) throw new UserError("Add at least 2 people before drawing.");
+    let map = drawAssignments(pids);
     const updates = { [`rooms/${room}/status`]: "completed" };
     for (const [giver, receiver] of Object.entries(map)) updates[`rooms/${room}/assignments/${giver}`] = receiver;
     map = null; // never kept, logged or shown
@@ -571,10 +577,9 @@ $("btn-draw").addEventListener("click", () => {
       await update(ref(db), updates);
     } catch (e) {
       if (!isDenied(e)) throw e;
-      if ((await val(room, "status")) === "completed") throw new UserError("The draw was already completed.");
       throw new UserError("The draw could not be saved. The list may have changed. Reload and try again.");
     }
-    toast("Draw completed!");
+    toast(again ? "Re-shuffled!" : "Draw completed!");
   }).then(renderRoom); // busy() re-enables the button; re-render puts the right state back
 });
 

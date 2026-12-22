@@ -12,7 +12,7 @@ A small Secret Santa web app. The host types everyone's names. Each person gets 
 2. The app makes a 6-letter **room code**, an 8-letter **personal code** for each person and a 16-letter **recovery code** for the host.
 3. The host shares each person's **personal link** (`...#room=ABC123&code=XXXXXXXX`), for example through WhatsApp with the Share button. People never type their name.
 4. Each person opens their link and sees their own **recovery code** (save it to open the result on another phone or browser).
-5. The host presses **Start Random Draw**. The list is locked. Each person presses **Reveal My Secret Santa**.
+5. The host presses **Start Random Draw**. Everyone can then reveal. The host can **Re-shuffle** for a new draw, or **add/remove people and re-shuffle**, at any time. Each person presses **Reveal My Secret Santa**.
 
 ## Setup
 
@@ -72,7 +72,7 @@ A room is readable for 7 days (`604800000` ms) after it was created. The same nu
 ## Troubleshooting
 - **Setup screen:** `firebase-config.js` still has placeholders.
 - **"Could not sign in":** enable Anonymous sign-in and add your `github.io` domain to Authorized domains.
-- **"That was not allowed":** rules not published, or the action is not allowed (list locked, room expired).
+- **"That was not allowed":** rules not published, or the action is not allowed (not the host, or room expired).
 - **Nothing loads:** check `databaseURL` (copy it from the console).
 
 ## Files
